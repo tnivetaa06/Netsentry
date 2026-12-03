@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetSentry SOC — Threat & Anomaly Console</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --sidebar: #0c1222;
+      --card: rgba(17, 25, 46, 0.88);
+      --card-hover: #16213e;
+      --border: #1e2d52;
+      --text: #eef2ff;
+      --muted: #8b9cc7;
+      --cyan: #22d3ee;
+      --indigo: #6366f1;
+      --danger: #fb7185;
+      --warn: #fbbf24;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #111c3d 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+    /* Sidebar */
+    aside {
+      width: 240px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: var(--cyan);
+      margin-bottom: 28px;
+    }
+    .shield {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--cyan), var(--indigo));
+      display: grid;
+      place-items: center;
+      color: #050a14;
+      font-weight: 900;
+    }
+    .nav-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .nav-item.active, .nav-item:hover {
+      background: rgba(34, 211, 238, 0.1);
+      color: var(--cyan);
+      border-color: rgba(34, 211, 238, 0.25);
+    }
+    .threat-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 0.85rem;
+    }
+    .threat-level {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    /* Main Content */
+    main {
+      flex: 1;
+      padding: 24px 28px;
+      overflow-x: auto;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .topbar h1 { font-size: 1.5rem; }
+    .topbar p { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      border: none;
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, var(--cyan), #38bdf8); color: #04101d; }
+    .btn-warn { background: rgba(251, 191, 36, 0.16); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.4); }
+    .btn-ghost { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+    .status-chip {
+      font-size: 0.8rem;
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.08);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      padding: 7px 11px;
+      border-radius: 999px;
+    }
+
+    /* KPI Cards */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      backdrop-filter: blur(8px);
+    }
+    .kpi-title { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-num { font-size: 1.9rem; font-weight: 800; margin-top: 6px; }
+
+    /* Analytics Row */
+    .analytics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .bar-row { margin-top: 10px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 4px; }
+    .bar-track {
+      height: 8px;
+      background: #0b1329;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--indigo), var(--cyan));
+      border-radius: 999px;
+    }
+
+    /* Filter Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      background: #0c1429;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+    input[type="search"] {
+      background: #0c1429;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      min-width: 240px;
+    }
+
+    /* Tables */
+    .stack { display: grid; gap: 18px; }
+    h2 { font-size: 1.05rem; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+    }
+    .HIGH { background: rgba(251, 113, 133, 0.18); color: var(--danger); }
+    .MEDIUM { background: rgba(251, 191, 36, 0.18); color: var(--warn); }
+    .LOW { background: rgba(34, 211, 238, 0.18); color: var(--cyan); }
+    .flag-bad { color: var(--danger); font-weight: 700; }
+    .flag-ok { color: var(--ok); }
+
+    @media (max-width: 820px) {
+      body { flex-direction: column; }
+      aside { width: 100%; flex-direction: row; align-items: center; }
+      .nav-group { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div>
+      <div class="brand">
+        <div class="shield">NS</div>
+        <span>NetSentry</span>
+      </div>
+      <div class="nav-group">
+        <button class="nav-item active" onclick="scrollToSection('overview')">Overview & KPIs</button>
+        <button class="nav-item" onclick="scrollToSection('alertsSection')">Security Alerts</button>
+        <button class="nav-item" onclick="scrollToSection('eventsSection')">Live Telemetry</button>
+      </div>
+    </div>
+    <div class="threat-box">
+      <div style="color: var(--muted); font-size: 0.75rem;">POSTURE STATUS</div>
+      <div class="threat-level" id="postureText" style="color: var(--ok);">GUARDED</div>
+      <div style="color: var(--muted); font-size: 0.78rem; margin-top: 4px;">IsolationForest + Rule Engine</div>
+    </div>
+  </aside>
+
+  <main id="overview">
+    <div class="topbar">
+      <div>
+        <h1>Security Operations Console</h1>
+        <p>Real-time endpoint sockets, behavioral anomaly scoring, and SQLite audit trail</p>
+      </div>
+      <div class="actions">
+        <span class="status-chip" id="scanStatus">Live • 5s polling</span>
+        <button class="btn btn-primary" id="scanBtn" onclick="triggerScan('/api/scan')">Run Live Scan</button>
+        <button class="btn btn-warn" onclick="triggerScan('/api/simulate')">Simulate Attack</button>
+        <button class="btn btn-ghost" onclick="clearAll()">Clear Logs</button>
+      </div>
+    </div>
+
+    <section class="kpis">
+      <div class="card">
+        <div class="kpi-title">Total Packets / Sockets</div>
+        <div class="kpi-num" id="statEvents">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-title">Suspicious Connections</div>
+        <div class="kpi-num" id="statSuspicious" style="color: var(--warn);">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-title">Active Alerts</div>
+        <div class="kpi-num" id="statAlerts" style="color: var(--danger);">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-title">High Severity</div>
+        <div class="kpi-num" id="statHigh" style="color: var(--danger);">0</div>
+      </div>
+    </section>
+
+    <section class="analytics">
+      <div class="card">
+        <h2>Top Active Processes</h2>
+        <div id="procBars" style="color: var(--muted); font-size: 0.85rem;">No telemetry yet.</div>
+      </div>
+      <div class="card">
+        <h2>Detections by Rule / ML Type</h2>
+        <div id="alertBars" style="color: var(--muted); font-size: 0.85rem;">No alerts triggered yet.</div>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="card" id="alertsSection">
+        <div class="toolbar">
+          <h2>Security Alerts Feed</h2>
+          <div class="tabs">
+            <button class="tab active" onclick="setAlertFilter('ALL', this)">All</button>
+            <button class="tab" onclick="setAlertFilter('HIGH', this)">High</button>
+            <button class="tab" onclick="setAlertFilter('MEDIUM', this)">Medium</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Severity</th>
+              <th>Rule / Model</th>
+              <th>Process</th>
+              <th>Remote Target</th>
+              <th>Diagnostic</th>
+            </tr>
+          </thead>
+          <tbody id="alertsBody"></tbody>
+        </table>
+      </section>
+
+      <section class="card" id="eventsSection">
+        <div class="toolbar">
+          <h2>Network Connection Log</h2>
+          <div class="actions">
+            <div class="tabs">
+              <button class="tab active" onclick="setEventFilter('ALL', this)">All</button>
+              <button class="tab" onclick="setEventFilter('SUSPICIOUS', this)">Suspicious Only</button>
+            </div>
+            <input type="search" id="searchInput" placeholder="Filter by process, IP, or port..." oninput="renderFromCache()" />
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Process</th>
+              <th>Local Socket</th>
+              <th>Remote Socket</th>
+              <th>State</th>
+              <th>Verdict</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody id="eventsBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let cachedData = { stats: {}, alerts: [], events: [] };
+    let alertFilter = "ALL";
+    let eventFilter = "ALL";
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function scrollToSection(id) {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function setAlertFilter(val, el) {
+      alertFilter = val;
+      el.parentElement.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      el.classList.add("active");
+      renderFromCache();
+    }
+
+    function setEventFilter(val, el) {
+      eventFilter = val;
+      el.parentElement.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      el.classList.add("active");
+      renderFromCache();
+    }
+
+    function renderBars(containerId, items, labelKey) {
+      const box = document.getElementById(containerId);
+      if (!items || !items.length) {
+        box.innerHTML = '<div style="color: var(--muted); margin-top: 8px;">No data recorded yet.</div>';
+        return;
+      }
+      const maxVal = Math.max(...items.map(i => i.count), 1);
+      box.innerHTML = items.map(i => `
+        <div class="bar-row">
+          <div class="bar-meta">
+            <span>${esc(i[labelKey])}</span>
+            <strong>${i.count}</strong>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width: ${Math.round((i.count / maxVal) * 100)}%"></div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderFromCache() {
+      const stats = cachedData.stats || {};
+      document.getElementById("statEvents").textContent = stats.total_events ?? 0;
+      document.getElementById("statSuspicious").textContent = stats.suspicious_events ?? 0;
+      document.getElementById("statAlerts").textContent = stats.total_alerts ?? 0;
+      document.getElementById("statHigh").textContent = stats.high_alerts ?? 0;
+
+      const posture = document.getElementById("postureText");
+      if ((stats.high_alerts ?? 0) > 0) {
+        posture.textContent = "ELEVATED THREAT";
+        posture.style.color = "var(--danger)";
+      } else if ((stats.total_alerts ?? 0) > 0) {
+        posture.textContent = "MONITORING";
+        posture.style.color = "var(--warn)";
+      } else {
+        posture.textContent = "GUARDED";
+        posture.style.color = "var(--ok)";
+      }
+
+      renderBars("procBars", stats.top_processes, "process_name");
+      renderBars("alertBars", stats.alert_breakdown, "alert_type");
+
+      const alerts = (cachedData.alerts || []).filter(a =>
+        alertFilter === "ALL" ? true : a.severity === alertFilter
+      );
+      const alertsBody = document.getElementById("alertsBody");
+      alertsBody.innerHTML = alerts.length
+        ? alerts.map(a => `
+            <tr>
+              <td>${esc(a.timestamp)}</td>
+              <td><span class="badge ${esc(a.severity)}">${esc(a.severity)}</span></td>
+              <td>${esc(a.alert_type)}</td>
+              <td>${esc(a.process_name)}</td>
+              <td>${esc(a.remote_ip)}:${esc(a.remote_port)}</td>
+              <td>${esc(a.message)}</td>
+            </tr>
+          `).join("")
+        : '<tr><td colspan="6" style="color: var(--muted);">No matching alerts.</td></tr>';
+
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const events = (cachedData.events || []).filter(e => {
+        if (eventFilter === "SUSPICIOUS" && !e.is_suspicious) return false;
+        if (!q) return true;
+        return `${e.process_name} ${e.remote_ip} ${e.remote_port} ${e.reason}`.toLowerCase().includes(q);
+      });
+
+      const eventsBody = document.getElementById("eventsBody");
+      eventsBody.innerHTML = events.length
+        ? events.map(e => `
+            <tr>
+              <td>${esc(e.timestamp)}</td>
+              <td>${esc(e.process_name)}</td>
+              <td>${esc(e.local_ip)}:${esc(e.local_port)}</td>
+              <td>${esc(e.remote_ip)}:${esc(e.remote_port)}</td>
+              <td>${esc(e.status)}</td>
+              <td class="${e.is_suspicious ? 'flag-bad' : 'flag-ok'}">${e.is_suspicious ? 'SUSPICIOUS' : 'NORMAL'}</td>
+              <td>${esc(e.reason)}</td>
+            </tr>
+          `).join("")
+        : '<tr><td colspan="7" style="color: var(--muted);">No matching events.</td></tr>';
+    }
+
+    async function refreshStatus() {
+      const res = await fetch("/api/status?limit=60");
+      cachedData = await res.json();
+      renderFromCache();
+    }
+
+    async function triggerScan(endpoint) {
+      const status = document.getElementById("scanStatus");
+      status.textContent = "Analyzing...";
+      const res = await fetch(endpoint, { method: "POST" });
+      cachedData = await res.json();
+      renderFromCache();
+      status.textContent = `Scanned ${cachedData.summary.scanned} • +${cachedData.summary.alerts_created} alerts`;
+    }
+
+    async function clearAll() {
+      const res = await fetch("/api/clear", { method: "POST" });
+      cachedData = await res.json();
+      renderFromCache();
+      document.getElementById("scanStatus").textContent = "Logs cleared";
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 5000);
+  </script>
+</body>
+</html>
